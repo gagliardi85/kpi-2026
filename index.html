@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KPI Tracker 2026 - Ultimate Edition</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root { --primary: #2c3e50; --accent: #3498db; --success: #27ae60; --danger: #e74c3c; --warning: #f39c12; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, sans-serif; background: #f0f2f5; padding-bottom: 50px; }
+        
+        .comparison-bar { background: #1a252f; color: white; padding: 12px; position: sticky; top: 0; z-index: 1000; display: flex; justify-content: space-around; font-size: 0.85em; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+        .comp-score { font-size: 1.5em; font-weight: bold; color: var(--accent); }
+
+        .container { max-width: 900px; margin: 0 auto; background: white; min-height: 100vh; }
+        .header { background: var(--primary); color: white; padding: 20px; text-align: center; }
+        .status-bar { background: #e8f4fd; color: var(--accent); padding: 8px; text-align: center; font-size: 0.75em; font-weight: bold; }
+        
+        .tab-container { display: flex; background: #eee; }
+        .tab { flex: 1; padding: 15px; text-align: center; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .tab.active { background: white; border-bottom: 4px solid var(--accent); color: var(--accent); }
+        
+        .filiale-content { display: none; padding: 20px; }
+        .filiale-content.active { display: block; }
+
+        .periodo-selector { display: flex; gap: 5px; margin-bottom: 15px; }
+        .periodo-btn { flex: 1; padding: 10px; border: none; border-radius: 5px; cursor: pointer; font-size: 0.75em; font-weight: bold; background: #ddd; }
+        .periodo-btn.active { background: var(--accent); color: white; }
+
+        .totale-box { background: var(--success); color: white; padding: 20px; border-radius: 10px; text-align: center; margin-bottom: 20px; }
+        .totale-score { font-size: 3em; font-weight: bold; }
+
+        .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+        .btn { padding: 12px; border: none; border-radius: 5px; color: white; font-weight: bold; cursor: pointer; font-size: 0.85em; display: flex; align-items: center; justify-content: center; gap: 5px; }
+        .btn-pdf { background: var(--danger); }
+        .btn-excel { background: #1f7244; }
+
+        .charts-container { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 25px; }
+        .chart-wrapper { flex: 1; min-width: 280px; height: 250px; border: 1px solid #ddd; padding: 10px; border-radius: 10px; }
+
+        .nuova-operazione { background: #f8f9fa; border: 2px dashed var(--accent); padding: 15px; border-radius: 10px; margin-bottom: 20px; }
+        .form-group { margin-bottom: 10px; }
+        .form-group label { display: block; font-size: 0.85em; font-weight: bold; margin-bottom: 4px; }
+        .form-group input, .form-group select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 16px; }
+
+        .kpi-card { border: 1px solid #eee; padding: 15px; border-radius: 10px; margin-bottom: 15px; background: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .kpi-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+        .kpi-title { font-weight: bold; font-size: 0.95em; flex: 1; }
+        .kpi-values { text-align: right; font-size: 0.85em; }
+        .kpi-budget-label { color: #666; font-size: 0.8em; display: block; }
+        
+        .progress-bg { background: #eee; height: 10px; border-radius: 5px; margin: 10px 0; overflow: hidden; }
+        .progress-bar { height: 100%; background: var(--accent); transition: width 0.6s ease; }
+
+        .op-item { display: flex; justify-content: space-between; background: #f1f3f5; padding: 8px; margin-top: 5px; border-radius: 5px; font-size: 0.8em; }
+        .btn-del { background: var(--danger); color: white; border: none; padding: 2px 8px; border-radius: 3px; cursor: pointer; }
+
+        .maintenance { margin-top: 50px; padding: 20px; background: #fff5f5; border-radius: 10px; font-size: 0.8em; text-align: center; }
+        .no-print { display: block; }
+    </style>
+</head>
+<body>
+
+<div class="comparison-bar no-print">
+    <div class="comp-item">ANCONA <div class="comp-score" id="top-score-ancona">0.0</div></div>
+    <div class="comp-item">MONTEMARCIANO <div class="comp-score" id="top-score-montemarciano">0.0</div></div>
+</div>
+
+<div class="container">
+    <div class="header"><h1>📊 KPI TRACKER 2026</h1></div>
+    <div id="status" class="status-bar">Caricamento Cloud...</div>
+
+    <div class="tab-container no-print">
+        <div class="tab active" onclick="switchTab('ancona')">ANCONA</div>
+        <div class="tab" onclick="switchTab('montemarciano')">MONTEMARCIANO</div>
+    </div>
+
+    <div id="ancona-content" class="filiale-content active">
+        <div class="btn-group no-print">
+            <button class="btn btn-pdf" onclick="downloadPDF('ancona')">📄 PDF Report</button>
+            <button class="btn btn-excel" onclick="exportExcel('ancona')">📗 Excel Backup</button>
+        </div>
+        <div class="periodo-selector no-print" id="p-ancona"></div>
+        <div class="totale-box"><p>Punteggio Totale</p><div class="totale-score"><span id="total-ancona">0.0</span>/100</div></div>
+        <div class="charts-container">
+            <div class="chart-wrapper"><canvas id="pie-ancona"></canvas></div>
+            <div class="chart-wrapper"><canvas id="bar-ancona"></canvas></div>
+        </div>
+        <div class="nuova-operazione no-print">
+            <h3>➕ Inserisci Dati</h3>
+            <div class="form-group"><label>Data</label><input type="date" id="d-ancona"></div>
+            <div class="form-group"><label>Cliente</label><input type="text" id="c-ancona" placeholder="Nome"></div>
+            <div class="form-group"><label>KPI</label><select id="k-ancona"></select></div>
+            <div class="form-group"><label>Importo (€)</label><input type="number" id="a-ancona" placeholder="0.00"></div>
+            <button class="btn" style="background:var(--accent); width:100%" onclick="add('ancona')">SALVA</button>
+        </div>
+        <div id="list-ancona"></div>
+    </div>
+
+    <div id="montemarciano-content" class="filiale-content">
+        <div class="btn-group no-print">
+            <button class="btn btn-pdf" onclick="downloadPDF('montemarciano')">📄 PDF Report</button>
+            <button class="btn btn-excel" onclick="exportExcel('montemarciano')">📗 Excel Backup</button>
+        </div>
+        <div class="periodo-selector no-print" id="p-montemarciano"></div>
+        <div class="totale-box"><p>Punteggio Totale</p><div class="totale-score"><span id="total-montemarciano">0.0</span>/100</div></div>
+        <div class="charts-container">
+            <div class="chart-wrapper"><canvas id="pie-montemarciano"></canvas></div>
+            <div class="chart-wrapper"><canvas id="bar-montemarciano"></canvas></div>
+        </div>
+        <div class="nuova-operazione no-print">
+            <h3>➕ Inserisci Dati</h3>
+            <div class="form-group"><label>Data</label><input type="date" id="d-montemarciano"></div>
+            <div class="form-group"><label>Cliente</label><input type="text" id="c-montemarciano" placeholder="Nome"></div>
+            <div class="form-group"><label>KPI</label><select id="k-montemarciano"></select></div>
+            <div class="form-group"><label>Importo (€)</label><input type="number" id="a-montemarciano" placeholder="0.00"></div>
+            <button class="btn" style="background:var(--accent); width:100%" onclick="add('montemarciano')">SALVA</button>
+        </div>
+        <div id="list-montemarciano"></div>
+    </div>
+
+    <div class="maintenance no-print">
+        <p><strong>⚙️ Ripristino Database (JSON)</strong></p>
+        <input type="file" id="importJson" accept=".json" onchange="restoreData()">
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyCuOTaO2-GFPWVk7SHRCy65jyEhXwQWIC4",
+        authDomain: "kpi-ancona-montemarciano.firebaseapp.com",
+        databaseURL: "https://kpi-ancona-montemarciano-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "kpi-ancona-montemarciano",
+        storageBucket: "kpi-ancona-montemarciano.firebasestorage.app",
+        messagingSenderId: "164133653724",
+        appId: "1:164133653724:web:42b8e6705cd3e7d9cc7819"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const dbRef = ref(db, 'kpi_2026_final_v3');
+
+    const budgets = {
+        ancona: { "RACCOLTA GESTITA NETTA": 215880, "POLIZZE VITA PREVIDENZA": 62000, "PRESTITI PERSONALI": 58800, "PRESTIPAY": 97600, "CDQ": 22000, "MUTUI PRIVATI": 424000, "CHIROGRAFARI E MUTUI": 520000, "CPI": 15600, "DANNI TCM AUTO": 5920, "CONTI CORRENTI NETTI": 12, "RACCOLTA DIRETTA": 100000, "IMPIEGHI A VISTA": 100000 },
+        montemarciano: { "RACCOLTA GESTITA NETTA": 88701, "POLIZZE VITA PREVIDENZA": 60400, "PRESTITI PERSONALI": 36800, "PRESTIPAY": 45120, "CDQ": 22000, "MUTUI PRIVATI": 222800, "CHIROGRAFARI E MUTUI": 120000, "CPI": 11600, "DANNI TCM AUTO": 5800, "CONTI CORRENTI NETTI": 6, "RACCOLTA DIRETTA": 50000, "IMPIEGHI A VISTA": 50000 }
+    };
+    const pesi = { "RACCOLTA DIRETTA":15, "RACCOLTA GESTITA NETTA":10, "POLIZZE VITA PREVIDENZA":7.5, "PRESTITI PERSONALI":5, "PRESTIPAY":5, "CDQ":5, "MUTUI PRIVATI":5, "CHIROGRAFARI E MUTUI":7.5, "IMPIEGHI A VISTA":7.5, "CPI":15, "DANNI TCM AUTO":10, "CONTI CORRENTI NETTI":5 };
+
+    let store = { ancona: [], montemarciano: [] };
+    let period = { ancona: 1, montemarciano: 1 };
+    let charts = {};
+
+    onValue(dbRef, (s) => {
+        store = s.val() || { ancona: [], montemarciano: [] };
+        update('ancona'); update('montemarciano');
+        document.getElementById('status').innerText = "✅ Cloud Sincronizzato";
+        checkWeeklyBackup();
+    });
+
+    function checkWeeklyBackup() {
+        const last = localStorage.getItem('lastBackup');
+        const now = Date.now();
+        if(!last || (now - last > 7 * 24 * 60 * 60 * 1000)) {
+            if(confirm("🔔 Promemoria Settimanale: È consigliabile effettuare un backup Excel dei dati. Vuoi farlo ora?")) {
+                exportExcel('ancona');
+                exportExcel('montemarciano');
+                localStorage.setItem('lastBackup', now);
+            }
+        }
+    }
+
+    window.switchTab = (f) => {
+        document.querySelectorAll('.tab, .filiale-content').forEach(e => e.classList.remove('active'));
+        event.target.classList.add('active');
+        document.getElementById(f + '-content').classList.add('active');
+    };
+
+    window.add = (f) => {
+        const d = document.getElementById(`d-${f}`).value, c = document.getElementById(`c-${f}`).value, k = document.getElementById(`k-${f}`).value, a = parseFloat(document.getElementById(`a-${f}`).value);
+        if(!d || !c || !k || isNaN(a)) return alert("Dati incompleti!");
+        store[f].push({ id: Date.now(), d, c, k, a });
+        set(dbRef, store);
+        document.getElementById(`c-${f}`).value = '';
+        document.getElementById(`a-${f}`).value = '';
+    };
+
+    window.delRow = (f, id) => {
+        if(confirm("Eliminare?") && prompt("Password:") === "ancona") {
+            store[f] = store[f].filter(x => x.id !== id);
+            set(dbRef, store);
+        }
+    };
+
+    window.exportExcel = (f) => {
+        const ws = XLSX.utils.json_to_sheet(store[f]);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Dati");
+        XLSX.writeFile(wb, `Backup_KPI_${f}_2026.xlsx`);
+        localStorage.setItem('lastBackup', Date.now());
+    };
+
+    window.restoreData = () => {
+        const file = document.getElementById('importJson').files[0];
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const data = JSON.parse(e.target.result);
+            if(confirm("Attenzione: Questo sovrascriverà tutti i dati. Procedere?")) set(dbRef, data);
+        };
+        reader.readAsText(file);
+    };
+
+    window.downloadPDF = (f) => {
+        const el = document.getElementById(f + '-content');
+        html2pdf().from(el).set({ margin:5, filename:`Report_${f}.pdf`, html2canvas:{scale:2} }).save();
+    };
+
+    function update(f) {
+        const list = document.getElementById(`list-${f}`);
+        const p = period[f];
+        list.innerHTML = '';
+        let total = 0, labels = [], ptsArr = [], targets = [], reals = [];
+
+        Object.keys(budgets[f]).forEach(name => {
+            const target = (p === 'anno') ? budgets[f][name] * 4 : budgets[f][name];
+            const ops = (store[f] || []).filter(x => {
+                const tr = Math.ceil((new Date(x.d).getMonth() + 1) / 3);
+                return x.k === name && (p === 'anno' || tr === p);
+            });
+            const sum = ops.reduce((acc, v) => acc + v.a, 0);
+            const perc = target > 0 ? Math.min((sum / target) * 100, 100) : (sum > 0 ? 100 : 0);
+            const pts = (perc / 100) * pesi[name];
+            total += pts;
+
+            labels.push(name); ptsArr.push(pts.toFixed(1)); targets.push(target); reals.push(sum);
+
+            const card = document.createElement('div');
+            card.className = 'kpi-card';
+            card.innerHTML = `
+                <div class="kpi-header">
+                    <div class="kpi-title">${name}</div>
+                    <div class="kpi-values">
+                        <strong>${pts.toFixed(1)} / ${pesi[name]} pt</strong>
+                        <span class="kpi-budget-label">Budget: ${target.toLocaleString()} €</span>
+                    </div>
+                </div>
+                <div class="progress-bg"><div class="progress-bar" style="width:${perc}%"></div></div>
+                <div style="font-size:0.75em; color:var(--success); font-weight:bold">Raggiunto: ${sum.toLocaleString()} €</div>
+                <div id="ops-${f}-${name.replace(/\s/g,'')}" class="no-print" style="margin-top:10px"></div>
+            `;
+            ops.forEach(o => {
+                const row = document.createElement('div');
+                row.className = 'op-item';
+                row.innerHTML = `<span>${o.d} - ${o.c}: ${o.a.toLocaleString()}€</span> <button class="btn-del" onclick="delRow('${f}',${o.id})">🗑️</button>`;
+                card.querySelector('div[id^="ops-"]').appendChild(row);
+            });
+            list.appendChild(card);
+        });
+        document.getElementById(`total-${f}`).innerText = total.toFixed(1);
+        document.getElementById(`top-score-${f}`).innerText = total.toFixed(1);
+        renderCharts(f, labels, ptsArr, targets, reals);
+    }
+
+    function renderCharts(f, l, p, t, r) {
+        if(charts[f+'p']) charts[f+'p'].destroy();
+        if(charts[f+'b']) charts[f+'b'].destroy();
+        charts[f+'p'] = new Chart(document.getElementById(`pie-${f}`), { type:'doughnut', data:{ labels:l, datasets:[{data:p, backgroundColor:['#3498db','#e74c3c','#2ecc71','#f1c40f','#9b59b6','#e67e22','#1abc9c','#34495e','#95a5a6','#d35400']}]}, options:{ maintainAspectRatio:false, plugins:{legend:{display:false}, title:{display:true, text:'Distribuzione Punti'}}}});
+        charts[f+'b'] = new Chart(document.getElementById(`bar-${f}`), { type:'bar', data:{ labels:l, datasets:[{label:'Reale', data:r, backgroundColor:'#3498db'},{label:'Budget', data:t, backgroundColor:'#eee'}]}, options:{ maintainAspectRatio:false, indexAxis:'y', scales:{x:{display:false}}, plugins:{legend:{display:false}}}});
+    }
+
+    ['ancona','montemarciano'].forEach(f => {
+        const sel = document.getElementById(`k-${f}`);
+        Object.keys(pesi).forEach(k => { const o = document.createElement('option'); o.value=k; o.innerText=k; sel.appendChild(o); });
+        const pbox = document.getElementById(`p-${f}`);
+        [1,2,3,4,'anno'].forEach(v => {
+            const b = document.createElement('button'); b.className = 'periodo-btn' + (period[f] === v ? ' active' : '');
+            b.innerText = v === 'anno' ? 'ANNO' : v + '° TRIM';
+            b.onclick = () => { period[f] = v; document.querySelectorAll(`#p-${f} .periodo-btn`).forEach(x => x.classList.remove('active')); b.classList.add('active'); update(f); };
+            pbox.appendChild(b);
+        });
+        document.getElementById(`d-${f}`).value = new Date().toISOString().split('T')[0];
+    });
+</script>
+</body>
+</html>
